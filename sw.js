@@ -1,4 +1,4 @@
-const STATIC_CACHE = 'andromeda-static-v3';
+const STATIC_CACHE = 'andromeda-static-v5';
 const API_CACHE = 'andromeda-open-meteo-v1';
 
 const STATIC_ASSETS = [
