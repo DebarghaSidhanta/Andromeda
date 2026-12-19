@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com; form-action 'self'; object-src 'none'; base-uri 'self';" />
+  <title>Andromeda — Interactive Observatory &amp; Sky Almanac</title>
+  <meta name="theme-color" content="#060911" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/jpeg" href="assets/andromeda-logo.jpg" />
+  <link rel="apple-touch-icon" href="assets/andromeda-logo.jpg" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Original Midnight Observatory Top Bar -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand-cluster">
+        <div class="brand-logo" aria-hidden="true">
+          <img src="assets/andromeda-logo.jpg" alt="Andromeda logo" class="brand-logo-img" />
+        </div>
+        <div class="brand-text">
+          <div class="brand-name-row">
+            <span class="brand-name">Andromeda</span>
+            <span class="country-badge" id="countryBadge">IN</span>
+          </div>
+          <h1 id="pageTitle">Observing Sky for Kolkata, West Bengal, India</h1>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="openCmdPaletteBtn" class="header-pill-btn" title="Quick jump (Ctrl+K or /)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <span>Quick Jump</span>
+          <kbd>Ctrl+K</kbd>
+        </button>
+
+        <button type="button" id="themeModeBtn" class="header-pill-btn theme-toggle-btn" title="Switch between Dark &amp; Light mode" aria-pressed="false">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <span id="themeModeLabel">Light Mode</span>
+        </button>
+
+        <button type="button" id="topNightVisionBtn" class="header-pill-btn night-toggle-btn" title="Toggle True Red Night Vision Mode" aria-pressed="false">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <span>Night Vision</span>
+        </button>
+
+        <div class="city-search-wrap">
+          <div class="city-input-group">
+            <svg class="search-lead-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              type="text"
+              id="citySearchInput"
+              placeholder="Switch city or coordinates..."
+              autocomplete="off"
+              aria-label="Search for city or place"
+            />
+            <button type="button" id="geoLocateBtn" class="geo-btn" title="Detect my location" aria-label="Use my current location">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+              </svg>
+            </button>
+          </div>
+          <div id="cityDropdown" class="city-dropdown hidden"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Pill Navigation Bar -->
+  <nav class="sub-nav">
+    <div class="container sub-nav-inner">
+      <a href="#overview" class="sub-nav-link active">Dashboard</a>
+      <a href="#skyMapSection" class="sub-nav-link">Sky Map</a>
+      <a href="#tonightsSkySection" class="sub-nav-link">Tonight's Planets</a>
+      <a href="#planetsVisibleSection" class="sub-nav-link">Rise &amp; Set Almanac</a>
+      <a href="#starsConstellationsSection" class="sub-nav-link">Stars &amp; Constellations</a>
+    </div>
+  </nav>
+
+  <main class="container main-content">
+    <!-- Bento Observatory Overview -->
+    <section id="overview" class="overview-grid">
+      <!-- Lunar Phase Card -->
+      <div class="glass-card moon-card">
+        <div class="card-kicker">Lunar Phase</div>
+        <div class="moon-svg-wrap" id="moonSvgWrap"></div>
+        <div class="moon-pct" id="moonPct">26.6% Illuminated</div>
+        <div class="moon-phase-name" id="moonPhaseName">Waxing Crescent</div>
+        <div class="moon-meta-row">
+          <span id="moonAgeVal">Age: —</span>
+          <span id="moonIllumShortVal">Illumination: —</span>
+        </div>
+      </div>
+
+      <!-- Darkness & Twilight Timeline Card -->
+      <div class="glass-card twilight-card">
+        <div class="card-header-inline">
+          <div class="card-kicker">Darkness &amp; Twilight Window</div>
+          <span class="night-pill" id="nightTimeVal">—</span>
+        </div>
+
+        <!-- Visual Twilight Bar -->
+        <div class="twilight-bar" aria-hidden="true">
+          <span class="tb-dusk"></span>
+          <span class="tb-naut"></span>
+          <span class="tb-dark"></span>
+          <span class="tb-naut"></span>
+          <span class="tb-dawn"></span>
+        </div>
+        <div class="twilight-stage-labels" aria-hidden="true">
+          <span>Astronomical Twilight</span>
+          <span>Nautical Twilight</span>
+          <span>Civil Twilight</span>
+          <span>Full Night</span>
+        </div>
+
+        <div class="twilight-metrics">
+          <div class="tw-metric">
+            <span class="tw-label">Sunset</span>
+            <strong class="tw-val" id="sunsetVal">—</strong>
+          </div>
+          <div class="tw-metric">
+            <span class="tw-label">Nautical Dusk*</span>
+            <strong class="tw-val" id="twilightEndVal">—</strong>
+          </div>
+          <div class="tw-metric">
+            <span class="tw-label">Nautical Dawn*</span>
+            <strong class="tw-val" id="twilightStartVal">—</strong>
+          </div>
+          <div class="tw-metric">
+            <span class="tw-label">Sunrise</span>
+            <strong class="tw-val" id="sunriseVal">—</strong>
+          </div>
+        </div>
+
+        <div class="twilight-footnote-row">
+          <div class="twilight-footnote">
+            *Nautical twilight (Sun 12° below horizon) &middot;
+            <button type="button" id="toggleTwilightDetails" class="link-btn">Show Civil &amp; Astronomical</button>
+          </div>
+          <div class="location-meta" id="locationMeta">22.57° N, 88.36° E &middot; Asia/Kolkata</div>
+        </div>
+        <div id="extraTwilightBox" class="extra-twilight hidden"></div>
+      </div>
+    </section>
+
+    <!-- Celestial Highlight Strip -->
+    <section id="celestialBanner" class="celestial-banner">
+      <div class="banner-icon" aria-hidden="true">
+        <svg width="48" height="48" viewBox="0 0 48 48">
+          <defs>
+            <radialGradient id="meteorBg" cx="35%" cy="35%" r="70%">
+              <stop offset="0%" stop-color="#1e293b" />
+              <stop offset="100%" stop-color="#05070e" />
+            </radialGradient>
+            <linearGradient id="meteorTail" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#fff7ed" />
+              <stop offset="35%" stop-color="#fbbf24" />
+              <stop offset="100%" stop-color="#f97316" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <circle cx="24" cy="24" r="21" fill="url(#meteorBg)" stroke="#475569" stroke-width="1.4" />
+          <circle cx="14" cy="14" r="1" fill="#ffffff" opacity="0.8" />
+          <circle cx="35" cy="31" r="1.1" fill="#fde68a" opacity="0.85" />
+          <circle cx="29" cy="12" r="0.9" fill="#cbd5e1" opacity="0.7" />
+          <path d="M16 32 L34 14" stroke="url(#meteorTail)" stroke-width="4" stroke-linecap="round" />
+          <circle cx="16" cy="32" r="4.2" fill="#fbbf24" opacity="0.35" />
+          <circle cx="16" cy="32" r="2.6" fill="#fef3c7" />
+        </svg>
+      </div>
+      <div class="banner-body">
+        <div class="banner-eyebrow">Sky Event Spotlight</div>
+        <h3 id="bannerTitle">Geminid Meteor Shower</h3>
+        <p id="bannerText">Loading celestial highlights...</p>
+      </div>
+      <button type="button" id="bannerFocusBtn" class="banner-action-btn">Locate Radiant</button>
+    </section>
+
+    <!-- Live Stargazing Score & Seeing Weather Strip -->
+    <section id="weatherStrip" class="weather-strip glass-card" aria-live="polite">
+      <div class="score-block">
+        <div class="score-ring" id="scoreRing">
+          <span class="score-num" id="viewingScoreVal">—</span>
+          <span class="score-denom">/10</span>
+        </div>
+        <div>
+          <div class="card-kicker">Tonight's Viewing Score</div>
+          <div class="score-status-row">
+            <span class="score-badge" id="viewingScoreBadge">Checking sky...</span>
+            <span class="bortle-badge" id="bortleBadge">Bortle —</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="weather-metrics-grid">
+        <div class="w-metric">
+          <span class="w-label">Cloud Cover</span>
+          <strong class="w-val" id="cloudCoverVal">—</strong>
+          <span class="w-sub" id="cloudLayersVal">L — · M — · H —</span>
+        </div>
+        <div class="w-metric">
+          <span class="w-label">Humidity</span>
+          <strong class="w-val" id="humidityVal">—</strong>
+          <span class="w-sub" id="weatherStateNote">Open-Meteo Live</span>
+        </div>
+        <div class="w-metric">
+          <span class="w-label">Dew Point</span>
+          <strong class="w-val" id="dewPointVal">—</strong>
+          <span class="w-sub" id="tempVal">Temp —</span>
+        </div>
+        <div class="w-metric">
+          <span class="w-label">Wind</span>
+          <strong class="w-val" id="windSpeedVal">—</strong>
+          <span class="w-sub">10m surface</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Top 3 Targets Right Now -->
+    <section id="topTargetsSection" class="top-targets-strip">
+      <div class="top-targets-header">
+        <span class="card-kicker">Top 3 Targets Right Now</span>
+        <span class="top-targets-sub" id="topTargetsSub">Filtered for altitude &gt; 25° &amp; current Moon glare</span>
+      </div>
+      <div id="topTargetsList" class="top-targets-grid"></div>
+    </section>
+
+    <!-- Interactive Night Sky Map -->
+    <section id="skyMapSection" class="sky-map-section">
+      <div class="section-header-row compact">
+        <div>
+          <h2>Interactive Planetarium</h2>
+          <p class="section-sub">Drag to pan across the sky dome, scroll to zoom, or scrub time to preview planetary motion.</p>
+        </div>
+      </div>
+
+      <div class="sky-map-shell" id="skyMapShell">
+        <div class="sky-icon-rail">
+          <button type="button" id="railExploreBtn" class="rail-btn active" title="Explore Objects">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </button>
+          <button type="button" id="railLayersBtn" class="rail-btn" title="Sky Display Options">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+              <polyline points="2 12 12 17 22 12"></polyline>
+              <polyline points="2 17 12 22 22 17"></polyline>
+            </svg>
+          </button>
+          <button type="button" id="railNightBtn" class="rail-btn" title="Toggle Red-Light Night Vision">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </button>
+        </div>
+
+        <aside class="sky-explore-sidebar" id="skyExploreSidebar">
+          <div class="explore-header">
+            <span>Sky Explorer</span>
+            <button type="button" id="collapseSidebarBtn" class="sidebar-close-btn" title="Collapse sidebar">&lsaquo;</button>
+          </div>
+          <div class="explore-search-box">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="skyObjectSearch" placeholder="Find planet, star, constellation..." autocomplete="off" />
+          </div>
+
+          <div id="exploreContent" class="explore-content"></div>
+        </aside>
+
+        <div class="sky-canvas-area">
+          <button type="button" id="expandSidebarBtn" class="expand-sidebar-fab hidden" title="Open Explorer">&rsaquo;</button>
+          <canvas id="nightSkyCanvas"></canvas>
+
+          <!-- Live Compass Heading HUD -->
+          <div class="compass-hud" id="compassHud" title="Current sky camera azimuth &amp; altitude">
+            N 018° &middot; Alt 26°
+          </div>
+
+          <button type="button" id="fullscreenBtn" class="canvas-fab top-right" title="Toggle Fullscreen">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <polyline points="9 21 3 21 3 15"></polyline>
+              <line x1="21" y1="3" x2="14" y2="10"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+          </button>
+
+          <div id="objectInspector" class="object-inspector hidden"></div>
+
+          <div id="layersPopover" class="layers-popover hidden">
+            <div class="layers-title">Sky Map Overlays</div>
+            <label><input type="checkbox" id="optConstellations" checked /> Constellation Lines</label>
+            <label><input type="checkbox" id="optLabels" checked /> Object &amp; Star Labels</label>
+            <label><input type="checkbox" id="optAsterisms" /> Asterisms</label>
+            <label><input type="checkbox" id="optEcliptic" checked /> Ecliptic Line</label>
+            <label><input type="checkbox" id="optEquator" /> Celestial Equator</label>
+            <label><input type="checkbox" id="optMeridian" /> Local Meridian</label>
+            <label><input type="checkbox" id="optGrid" /> Alt-Az Coordinate Grid</label>
+            <label><input type="checkbox" id="optGyroCompass" /> Live Phone Compass (Mobile)</label>
+          </div>
+
+          <div id="compassPopover" class="compass-popover hidden" role="dialog" aria-label="Interactive Sky Compass">
+            <div class="compass-popover-head">
+              <span>Sky Compass</span>
+              <span id="compassPopoverHeading" class="compass-popover-heading">N 000°</span>
+            </div>
+            <div class="compass-rose-dial" id="compassRoseDial">
+              <svg class="compass-rose-rings" viewBox="0 0 120 120" aria-hidden="true">
+                <circle cx="60" cy="60" r="52" fill="none" stroke="currentColor" stroke-opacity="0.16" stroke-width="1" />
+                <circle cx="60" cy="60" r="34" fill="none" stroke="currentColor" stroke-opacity="0.1" stroke-width="1" stroke-dasharray="2 3" />
+                <line x1="60" y1="10" x2="60" y2="110" stroke="currentColor" stroke-opacity="0.1" stroke-width="1" />
+                <line x1="10" y1="60" x2="110" y2="60" stroke="currentColor" stroke-opacity="0.1" stroke-width="1" />
+              </svg>
+              <svg id="compassPopoverNeedle" class="compass-rose-needle" viewBox="0 0 120 120" aria-hidden="true">
+                <polygon points="60,24 66,60 60,56 54,60" fill="#f43f5e" />
+                <polygon points="60,96 66,60 60,64 54,60" fill="#cbd5e1" />
+                <circle cx="60" cy="60" r="4" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.5" />
+              </svg>
+              <button type="button" class="rose-dir rose-n" data-az="0" title="Face North (0°)">N</button>
+              <button type="button" class="rose-dir rose-ne" data-az="45" title="Face Northeast (45°)">NE</button>
+              <button type="button" class="rose-dir rose-e" data-az="90" title="Face East (90°)">E</button>
+              <button type="button" class="rose-dir rose-se" data-az="135" title="Face Southeast (135°)">SE</button>
+              <button type="button" class="rose-dir rose-s" data-az="180" title="Face South (180°)">S</button>
+              <button type="button" class="rose-dir rose-sw" data-az="225" title="Face Southwest (225°)">SW</button>
+              <button type="button" class="rose-dir rose-w" data-az="270" title="Face West (270°)">W</button>
+              <button type="button" class="rose-dir rose-nw" data-az="315" title="Face Northwest (315°)">NW</button>
+            </div>
+            <label class="compass-az-slider-wrap">
+              <span>Azimuth <strong id="compassAzReadout">018°</strong></span>
+              <input type="range" id="compassAzSlider" min="0" max="359" value="18" aria-label="Adjust sky azimuth heading" />
+            </label>
+            <div class="compass-popover-actions">
+              <button type="button" id="compassLiveSensorBtn" class="compass-action-btn">Live Sensor</button>
+              <button type="button" id="compassSnapNorthBtn" class="compass-action-btn secondary">Face North</button>
+            </div>
+          </div>
+
+          <div class="canvas-controls-br">
+            <button type="button" id="compassResetBtn" class="ctrl-circle-btn compass-needle-btn" title="Open Sky Compass · Double-click to face North" aria-expanded="false" aria-controls="compassPopover">
+              <svg id="compassBezelSvg" class="compass-bezel-svg" width="38" height="38" viewBox="0 0 40 40" aria-hidden="true">
+                <circle cx="20" cy="20" r="17.5" fill="none" stroke="currentColor" stroke-opacity="0.22" stroke-width="1" />
+                <line x1="20" y1="2.5" x2="20" y2="5.5" stroke="#f43f5e" stroke-width="1.6" stroke-linecap="round" />
+                <line x1="37.5" y1="20" x2="34.5" y2="20" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.2" stroke-linecap="round" />
+                <line x1="20" y1="37.5" x2="20" y2="34.5" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.2" stroke-linecap="round" />
+                <line x1="2.5" y1="20" x2="5.5" y2="20" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.2" stroke-linecap="round" />
+              </svg>
+              <svg id="compassNeedleSvg" class="compass-needle-svg" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+                <polygon points="12,2 15.6,12 12,11 8.4,12" fill="#f43f5e" />
+                <polygon points="12,22 15.6,12 12,13 8.4,12" fill="#e2e8f0" />
+                <circle cx="12" cy="12" r="1.6" fill="#0f172a" />
+              </svg>
+              <span id="compassBtnDir" class="compass-btn-dir">N</span>
+            </button>
+            <div class="zoom-stack">
+              <button type="button" id="zoomInBtn" title="Zoom in">+</button>
+              <button type="button" id="zoomOutBtn" title="Zoom out">&minus;</button>
+            </div>
+          </div>
+
+          <div class="compass-pills">
+            <button type="button" data-az="0">N</button>
+            <button type="button" data-az="90">E</button>
+            <button type="button" data-az="180">S</button>
+            <button type="button" data-az="270">W</button>
+          </div>
+
+          <!-- Collapsed Time Toggle Pill -->
+          <button type="button" id="showTimeBarBtn" class="show-time-fab hidden" title="Show Time Controls">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9"></circle>
+              <polyline points="12 7 12 12 15 14"></polyline>
+            </svg>
+            <span id="compactTimeText">00:00</span>
+          </button>
+
+          <!-- Floating Time Scrubber Card (matches mobile observatory UI) -->
+          <div class="time-scrubber-bar" id="timeScrubberBar">
+            <button type="button" id="closeTimeBarBtn" class="time-close-btn" title="Hide time bar">&times;</button>
+            <div class="scrubber-datetime-pills">
+              <span class="dt-pill" id="scrubberDatePill">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+                <span id="scrubberDateText">15/12/2026</span>
+              </span>
+              <span class="dt-pill" id="scrubberTimePill">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <polyline points="12 7 12 12 15 14"></polyline>
+                </svg>
+                <span id="scrubberTimeText">00:00:00</span>
+              </span>
+            </div>
+
+            <div class="scrubber-controls-row">
+              <button type="button" id="liveTimeBtn" class="live-pill">
+                <span class="live-dot"></span> LIVE
+              </button>
+              <button type="button" id="stepBackBtn" class="scrub-btn" title="Back 30 min">&laquo;</button>
+              <button type="button" id="playPauseBtn" class="scrub-btn" title="Play / Pause time">&#9654;</button>
+              <button type="button" id="stepFwdBtn" class="scrub-btn" title="Forward 30 min">&raquo;</button>
+            </div>
+
+            <div class="scrubber-top">
+              <input type="range" id="timeSlider" class="twilight-range" min="0" max="1440" value="720" step="5" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Mobile Bottom Action Bar (shown on <= 680px) -->
+        <div class="mobile-map-toolbar" id="mobileMapToolbar">
+          <button type="button" id="mobExploreBtn" class="mob-tool-btn" title="Explore Objects">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </button>
+          <button type="button" id="mobCompassBtn" class="mob-tool-btn" title="Toggle Live Phone Compass">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9"></circle>
+              <polygon points="15 9 13 13 9 15 11 11 15 9"></polygon>
+            </svg>
+          </button>
+          <button type="button" id="mobLayersBtn" class="mob-tool-btn" title="Sky Map Settings">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.86 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.65 0-1.25.4-1.51 1Z"></path>
+            </svg>
+          </button>
+          <button type="button" id="mobNightBtn" class="mob-tool-btn" title="Red-Light Night Vision">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </button>
+          <button type="button" id="mobFullscreenBtn" class="mob-tool-btn" title="Fullscreen Sky Map">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <polyline points="9 21 3 21 3 15"></polyline>
+              <polyline points="21 15 21 21 15 21"></polyline>
+              <polyline points="3 9 3 3 9 3"></polyline>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tonight's Planets Cards (Original Dark Glass Design) -->
+    <section id="tonightsSkySection" class="content-section">
+      <div class="section-header-row">
+        <div>
+          <h2 id="tonightsSkyTitle">Tonight's Planets in Kolkata</h2>
+          <p class="section-sub">Click any planet card to inspect magnitude, constellation, elongation, and live sky coordinates.</p>
+        </div>
+      </div>
+      <div id="tonightsSkyList" class="tonight-cards-grid"></div>
+    </section>
+
+    <!-- Planetary Rise & Set Almanac -->
+    <section id="planetsVisibleSection" class="content-section">
+      <div class="almanac-card">
+        <div class="almanac-top">
+          <div>
+            <h2 id="planetsVisibleTitle">Planetary Visibility Almanac — Kolkata</h2>
+            <p class="section-sub" id="planetTableBanner">Planetrise &amp; Planetset Schedule</p>
+          </div>
+          <form id="datePickerForm" class="date-picker-bar">
+            <div class="select-field">
+              <label for="daySelect">Day</label>
+              <select id="daySelect"></select>
+            </div>
+            <div class="select-field">
+              <label for="monthSelect">Month</label>
+              <select id="monthSelect"></select>
+            </div>
+            <div class="select-field">
+              <label for="yearSelect">Year</label>
+              <select id="yearSelect"></select>
+            </div>
+            <button type="submit" id="goDateBtn" class="go-btn">Update</button>
+            <button type="button" id="todayDateBtn" class="today-btn">Tonight</button>
+          </form>
+        </div>
+
+        <div class="table-responsive">
+          <table class="planet-table">
+            <thead>
+              <tr>
+                <th>Planet</th>
+                <th>Rise</th>
+                <th>Meridian</th>
+                <th>Set</th>
+                <th>Visibility Forecast</th>
+              </tr>
+            </thead>
+            <tbody id="planetTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stars & Constellations Visible Tonight -->
+    <section id="starsConstellationsSection" class="content-section">
+      <div id="starsDropdownBox" class="stars-dropdown-box">
+        <button
+          type="button"
+          id="starsDropdownToggle"
+          class="stars-dropdown-toggle"
+          aria-expanded="false"
+          aria-controls="starsDropdownBody"
+        >
+          <div class="stars-dropdown-heading">
+            <div class="stars-title-row">
+              <h2 id="starsSectionTitle">Stars &amp; Constellations Visible Tonight in Kolkata</h2>
+              <span
+                id="offlineReadyBadge"
+                class="offline-ready-badge hidden"
+                title="App shell, sky map, and star catalog cached for offline use"
+              >
+                <span class="offline-ready-dot" aria-hidden="true"></span>
+                Offline Ready
+              </span>
+            </div>
+            <p class="section-sub">Brightest stars and constellations currently above or rising over your horizon. Click to expand and locate any object.</p>
+          </div>
+          <span class="stars-dropdown-chevron" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </span>
+        </button>
+
+        <div id="starsDropdownBody" class="stars-dropdown-body hidden">
+          <div class="stars-dropdown-toolbar">
+            <div class="tab-pills">
+              <button type="button" class="tab-pill active" data-sky-tab="constellations">Constellations</button>
+              <button type="button" class="tab-pill" data-sky-tab="stars">Brightest Stars</button>
+              <button type="button" class="tab-pill" data-sky-tab="asterisms">Asterisms &amp; Deep Sky</button>
+            </div>
+          </div>
+
+          <div id="skyDirectoryGrid" class="sky-directory-grid"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+<footer class="site-footer">
+  <div class="container">
+    <p>
+      &copy; 2026 Andromeda &bull; Built by
+      <a href="https://www.linkedin.com/in/debargha-sidhanta-773507436" target="_blank" rel="noopener noreferrer">Debargha Sidhanta</a>
+      &bull; Weather by
+      <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>
+      (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>)
+    </p>
+  </div>
+</footer>
+  <!-- Quick-Jump Command Palette (Ctrl+K or /) -->
+  <div id="commandPaletteOverlay" class="cmd-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="cmdInput">
+    <div class="cmd-modal">
+      <div class="cmd-input-row">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" id="cmdInput" placeholder="Jump to planet, star, constellation, or city..." autocomplete="off" />
+        <button type="button" id="cmdCloseBtn" class="cmd-esc-btn">ESC</button>
+      </div>
+      <div id="cmdResultsList" class="cmd-results-list"></div>
+      <div class="cmd-footer-hints">
+        <span>&uarr;&darr; Navigate</span>
+        <span>&crarr; Jump / Select</span>
+        <span>ESC Close</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/astronomy.js"></script>
+  <script src="js/cities.js"></script>
+  <script src="js/catalog.js"></script>
+  <script src="js/weather.js"></script>
+  <script src="js/altitudeChart.js"></script>
+  <script src="js/skymap.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/sw-register.js"></script>
+</body>
+</html>
