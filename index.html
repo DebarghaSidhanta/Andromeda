@@ -5,7 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com; form-action 'self'; object-src 'none'; base-uri 'self';" />
   <title>Andromeda — Interactive Observatory &amp; Sky Almanac</title>
+  <meta name="description" content="Interactive night sky observatory, live planetarium, star catalog, and planetary almanac." />
   <meta name="theme-color" content="#060911" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Andromeda" />
+  <meta property="og:title" content="Andromeda — Interactive Observatory &amp; Sky Almanac" />
+  <meta property="og:description" content="Interactive night sky observatory, live planetarium, star catalog, and planetary almanac." />
+  <meta property="og:image" content="./assets/andromeda-logo.jpg" />
+  <meta property="og:image:alt" content="Andromeda logo" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Andromeda — Interactive Observatory &amp; Sky Almanac" />
+  <meta name="twitter:description" content="Interactive night sky observatory, live planetarium, star catalog, and planetary almanac." />
+  <meta name="twitter:image" content="./assets/andromeda-logo.jpg" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/jpeg" href="assets/andromeda-logo.jpg" />
   <link rel="apple-touch-icon" href="assets/andromeda-logo.jpg" />
@@ -159,7 +170,7 @@
 
     <!-- Celestial Highlight Strip -->
     <section id="celestialBanner" class="celestial-banner">
-      <div class="banner-icon" aria-hidden="true">
+      <div class="banner-icon" id="bannerIcon" aria-hidden="true">
         <svg width="48" height="48" viewBox="0 0 48 48">
           <defs>
             <radialGradient id="meteorBg" cx="35%" cy="35%" r="70%">
@@ -182,11 +193,18 @@
         </svg>
       </div>
       <div class="banner-body">
-        <div class="banner-eyebrow">Sky Event Spotlight</div>
-        <h3 id="bannerTitle">Geminid Meteor Shower</h3>
-        <p id="bannerText">Loading celestial highlights...</p>
+        <div class="banner-eyebrow-row">
+          <div class="banner-eyebrow" id="bannerEyebrow">Sky Event Spotlight</div>
+          <div class="banner-pager hidden" id="bannerPager">
+            <button type="button" id="bannerPrevBtn" class="banner-pager-btn" title="Previous space event" aria-label="Previous space event">&lsaquo;</button>
+            <span id="bannerPagerCount" class="banner-pager-count">1 / 1</span>
+            <button type="button" id="bannerNextBtn" class="banner-pager-btn" title="Next space event" aria-label="Next space event">&rsaquo;</button>
+          </div>
+        </div>
+        <h3 id="bannerTitle">Loading Space Highlights...</h3>
+        <p id="bannerText">Scanning planets, conjunctions, lunar phases, and meteor showers...</p>
       </div>
-      <button type="button" id="bannerFocusBtn" class="banner-action-btn">Locate Radiant</button>
+      <button type="button" id="bannerFocusBtn" class="banner-action-btn">Locate Target</button>
     </section>
 
     <!-- Live Stargazing Score & Seeing Weather Strip -->
@@ -214,7 +232,6 @@
         <div class="w-metric">
           <span class="w-label">Humidity</span>
           <strong class="w-val" id="humidityVal">—</strong>
-          <span class="w-sub" id="weatherStateNote">Open-Meteo Live</span>
         </div>
         <div class="w-metric">
           <span class="w-label">Dew Point</span>
