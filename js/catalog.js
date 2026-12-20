@@ -621,6 +621,323 @@
     return { ...best, active: false };
   }
 
+  function angularSepDeg(ra1Hours, dec1Deg, ra2Hours, dec2Deg) {
+    const d2r = Math.PI / 180;
+    const ra1 = ra1Hours * 15 * d2r;
+    const dec1 = dec1Deg * d2r;
+    const ra2 = ra2Hours * 15 * d2r;
+    const dec2 = dec2Deg * d2r;
+    const cosSep = Math.sin(dec1) * Math.sin(dec2) +
+      Math.cos(dec1) * Math.cos(dec2) * Math.cos(ra1 - ra2);
+    return Math.acos(Math.max(-1, Math.min(1, cosSep))) * (180 / Math.PI);
+  }
+
+  function formatNameList(names) {
+    if (names.length <= 1) return names[0] || '';
+    if (names.length === 2) return `${names[0]} and ${names[1]}`;
+    return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
+  }
+
+  function getSeasonalSolarEvent(month, day, lat) {
+    const isNorth = lat >= 0;
+    const key = month * 100 + day;
+    if (key >= 319 && key <= 321) {
+      return {
+        id: 'solar-mar-equinox',
+        category: 'solar',
+        eyebrow: 'Sky Event Spotlight · Equinox',
+        title: isNorth ? 'Vernal (Spring) Equinox' : 'Autumnal Equinox',
+        summary: 'Day and night are nearly equal in length worldwide as the Sun crosses the celestial equator heading north.',
+        buttonText: 'Locate Polaris',
+        priority: 86,
+        target: { kind: 'Star', name: 'Polaris', ra: 2.5303, dec: 89.2641, mag: 1.98, constellation: 'Ursa Minor' }
+      };
+    }
+    if (key >= 620 && key <= 622) {
+      return {
+        id: 'solar-jun-solstice',
+        category: 'solar',
+        eyebrow: 'Sky Event Spotlight · Solstice',
+        title: isNorth ? 'June Summer Solstice' : 'June Winter Solstice',
+        summary: isNorth
+          ? 'The Sun reaches its northernmost point in the sky, marking the shortest night and longest day in the Northern Hemisphere.'
+          : 'The Sun reaches its northernmost point in the sky, bringing the longest night of the year for stargazing in the Southern Hemisphere.',
+        buttonText: 'Locate Galactic Core',
+        priority: 86,
+        target: { kind: 'Nebula', ...DEEP_SKY[5] }
+      };
+    }
+    if (key >= 922 && key <= 924) {
+      return {
+        id: 'solar-sep-equinox',
+        category: 'solar',
+        eyebrow: 'Sky Event Spotlight · Equinox',
+        title: isNorth ? 'Autumnal Equinox' : 'Vernal (Spring) Equinox',
+        summary: 'Day and night reach near-equal balance as the Sun crosses the celestial equator southward, ushering in crisp evening skies.',
+        buttonText: 'Locate Andromeda',
+        priority: 86,
+        target: { kind: 'Galaxy', ...DEEP_SKY[0] }
+      };
+    }
+    if (key >= 1220 && key <= 1222) {
+      return {
+        id: 'solar-dec-solstice',
+        category: 'solar',
+        eyebrow: 'Sky Event Spotlight · Solstice',
+        title: isNorth ? 'December Winter Solstice' : 'December Summer Solstice',
+        summary: isNorth
+          ? 'The longest night of the year in the Northern Hemisphere—giving astronomers maximum hours of dark sky for planets, clusters, and nebulae.'
+          : 'The Sun reaches its southernmost declination, bringing midsummer twilight skies to the Southern Hemisphere.',
+        buttonText: 'Locate Orion Nebula',
+        priority: 86,
+        target: { kind: 'Nebula', ...DEEP_SKY[1] }
+      };
+    }
+    return null;
+  }
+
+  function getSpaceEventSpotlights({ year, month, day, lat, lon, nightInfo, planets, AstroEngine }) {
+    const events = [];
+    const curYear = year || new Date().getUTCFullYear();
+    const jdMidnight = AstroEngine && nightInfo
+      ? AstroEngine.toJulianDate((nightInfo.sunsetMs + nightInfo.sunriseMs) / 2)
+      : AstroEngine
+        ? AstroEngine.toJulianDate(Date.UTC(curYear, month - 1, day, 18, 0))
+        : null;
+
+    const visiblePlanets = Array.isArray(planets)
+      ? planets.filter(p => p && p.comment !== 'Not visible' && p.darkHours >= 0.3 && p.pos)
+      : [];
+    const nakedEyeVisible = visiblePlanets.filter(p =>
+      ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'].includes(p.name)
+    );
+
+    // 1. Planet Parade / Multi-Planet Alignment
+    if (visiblePlanets.length >= 5 || nakedEyeVisible.length >= 4) {
+      const names = visiblePlanets.map(p => p.name);
+      const lead = [...nakedEyeVisible, ...visiblePlanets].sort((a, b) => a.pos.mag - b.pos.mag)[0];
+      events.push({
+        id: 'planet-parade',
+        category: 'parade',
+        eyebrow: 'Sky Event Spotlight · Planet Parade',
+        title: `Planet Parade: ${visiblePlanets.length} Planets Visible Tonight`,
+        summary: `${formatNameList(names)} are all observable across tonight's sky—scan along the ecliptic arc after sunset or before dawn.`,
+        buttonText: `Locate ${lead.name}`,
+        priority: visiblePlanets.length >= 6 ? 96 : 92,
+        target: { kind: 'Planet', ...lead.pos }
+      });
+    } else if (nakedEyeVisible.length === 3) {
+      const names = nakedEyeVisible.map(p => p.name);
+      const lead = [...nakedEyeVisible].sort((a, b) => a.pos.mag - b.pos.mag)[0];
+      events.push({
+        id: 'planet-lineup',
+        category: 'parade',
+        eyebrow: 'Sky Event Spotlight · Planetary Lineup',
+        title: `3-Planet Lineup: ${names.join(', ')}`,
+        summary: `${formatNameList(names)} are all visible in tonight's dark sky—follow the ecliptic line to spot all three without a telescope.`,
+        buttonText: `Locate ${lead.name}`,
+        priority: 72,
+        target: { kind: 'Planet', ...lead.pos }
+      });
+    }
+
+    // 2. Planetary Conjunctions & Moon-Planet Pairings
+    for (let i = 0; i < nakedEyeVisible.length; i++) {
+      for (let j = i + 1; j < nakedEyeVisible.length; j++) {
+        const a = nakedEyeVisible[i];
+        const b = nakedEyeVisible[j];
+        const sep = angularSepDeg(a.pos.ra, a.pos.dec, b.pos.ra, b.pos.dec);
+        if (sep <= 6.5) {
+          const lead = a.pos.mag <= b.pos.mag ? a : b;
+          events.push({
+            id: `conj-${a.name}-${b.name}`,
+            category: 'planet',
+            eyebrow: 'Sky Event Spotlight · Conjunction',
+            title: `${a.name} & ${b.name} Close Conjunction`,
+            summary: `${a.name} (mag ${a.pos.mag}) and ${b.name} (mag ${b.pos.mag}) appear just ${sep.toFixed(1)}° apart in the sky tonight.`,
+            buttonText: 'Locate Pairing',
+            priority: 95 - sep * 0.5,
+            target: { kind: 'Planet', ...lead.pos }
+          });
+        }
+      }
+    }
+
+    const moon = nightInfo && nightInfo.moon ? nightInfo.moon : null;
+    if (moon && moon.illuminationPct >= 4) {
+      for (const p of nakedEyeVisible) {
+        const sep = angularSepDeg(moon.ra, moon.dec, p.pos.ra, p.pos.dec);
+        if (sep <= 7.0) {
+          events.push({
+            id: `moon-conj-${p.name}`,
+            category: 'moon',
+            eyebrow: 'Sky Event Spotlight · Lunar Pairing',
+            title: `Moon & ${p.name} Conjunction`,
+            summary: `The ${moon.phaseName.toLowerCase()} (${moon.illuminationPct.toFixed(0)}% lit) passes within ${sep.toFixed(1)}° of ${p.name} (mag ${p.pos.mag}) tonight.`,
+            buttonText: `Locate ${p.name}`,
+            priority: 90 - sep * 0.5,
+            target: { kind: 'Planet', ...p.pos }
+          });
+        }
+      }
+    }
+
+    // 3. Opposition & Greatest Elongation
+    for (const p of visiblePlanets) {
+      if (['Mars', 'Jupiter', 'Saturn'].includes(p.name) && p.pos.elongationDeg >= 166) {
+        events.push({
+          id: `opp-${p.name}`,
+          category: 'planet',
+          eyebrow: 'Sky Event Spotlight · Opposition',
+          title: `${p.name} Near Opposition`,
+          summary: `${p.name} is opposite the Sun at mag ${p.pos.mag} (${p.pos.elongationDeg.toFixed(0)}° elongation), shining near peak brilliance and visible almost all night.`,
+          buttonText: `Locate ${p.name}`,
+          priority: 94,
+          target: { kind: 'Planet', ...p.pos }
+        });
+      } else if ((p.name === 'Venus' && p.pos.elongationDeg >= 42) || (p.name === 'Mercury' && p.pos.elongationDeg >= 19)) {
+        const skySide = p.pos.isEvening ? 'evening western' : 'pre-dawn eastern';
+        events.push({
+          id: `elong-${p.name}`,
+          category: 'planet',
+          eyebrow: 'Sky Event Spotlight · Peak Elongation',
+          title: `${p.name} High in the ${p.pos.isEvening ? 'Evening' : 'Morning'} Sky`,
+          summary: `${p.name} reaches ${p.pos.elongationDeg.toFixed(0)}° from the Sun at mag ${p.pos.mag}, offering great viewing in the ${skySide} sky.`,
+          buttonText: `Locate ${p.name}`,
+          priority: 76,
+          target: { kind: 'Planet', ...p.pos }
+        });
+      }
+    }
+
+    // 4. Solstice / Equinox
+    const solarEvt = getSeasonalSolarEvent(month, day, lat);
+    if (solarEvt) {
+      events.push(solarEvt);
+    }
+
+    // 5. Active Meteor Showers
+    const curVal = month * 100 + day;
+    const activeShowers = METEOR_SHOWERS.filter(s => {
+      const sVal = s.start[0] * 100 + s.start[1];
+      const eVal = s.end[0] * 100 + s.end[1];
+      return sVal <= eVal ? (curVal >= sVal && curVal <= eVal) : (curVal >= sVal || curVal <= eVal);
+    });
+    for (const s of activeShowers) {
+      const peakUtc = Date.UTC(curYear, s.peak[0] - 1, s.peak[1]);
+      const curUtc = Date.UTC(curYear, month - 1, day);
+      const daysFromPeak = Math.abs((curUtc - peakUtc) / 86400000);
+      const prio = daysFromPeak <= 1.5 ? 93 : 82 - Math.min(10, daysFromPeak);
+      events.push({
+        id: `shower-${s.name}`,
+        category: 'meteor',
+        eyebrow: 'Sky Event Spotlight · Meteor Shower',
+        title: s.name,
+        summary: `${s.summary} Expected peak rate: up to ${s.zhr}.`,
+        buttonText: 'Locate Radiant',
+        priority: prio,
+        target: {
+          kind: 'Meteor Shower Radiant',
+          name: s.name,
+          ra: s.ra,
+          dec: s.dec,
+          zhr: s.zhr,
+          constellation: AstroEngine ? AstroEngine.findApproxConstellation(s.ra, s.dec) : ''
+        }
+      });
+    }
+
+    // 6. Lunar Highlights (Full / Supermoon / New Moon Dark-Sky Window)
+    if (moon) {
+      if (moon.illuminationPct >= 96) {
+        const isSuper = moon.distKm && moon.distKm <= 362000;
+        events.push({
+          id: isSuper ? 'lunar-supermoon' : 'lunar-full',
+          category: 'moon',
+          eyebrow: isSuper ? 'Sky Event Spotlight · Supermoon' : 'Sky Event Spotlight · Lunar Phase',
+          title: isSuper ? 'Supermoon Shining Tonight' : 'Full Moon Illumination',
+          summary: `The Moon is ${moon.illuminationPct.toFixed(0)}% illuminated at ${Math.round(moon.distKm).toLocaleString()} km from Earth—ideal for lunar crater observation.`,
+          buttonText: 'Locate Moon',
+          priority: isSuper ? 89 : 80,
+          target: { kind: 'Moon', ...moon }
+        });
+      } else if (moon.illuminationPct <= 4) {
+        let bestDso = DEEP_SKY[0];
+        if (AstroEngine && jdMidnight !== null) {
+          let bestAlt = -90;
+          for (const dso of DEEP_SKY) {
+            const h = AstroEngine.equatorialToHorizontal(dso.ra, dso.dec, jdMidnight, lat, lon);
+            if (h.alt > bestAlt) {
+              bestAlt = h.alt;
+              bestDso = dso;
+            }
+          }
+        }
+        events.push({
+          id: 'lunar-new-darksky',
+          category: 'dso',
+          eyebrow: 'Sky Event Spotlight · Dark-Sky Window',
+          title: 'New Moon — Prime Deep-Sky Night',
+          summary: `With only ${moon.illuminationPct.toFixed(0)}% lunar glare, tonight offers optimal dark skies for faint galaxies, star clusters, and ${bestDso.name}.`,
+          buttonText: 'Locate Deep Sky',
+          priority: 83,
+          target: { kind: bestDso.type, ...bestDso }
+        });
+      }
+    }
+
+    // 7. Best Deep-Sky Highlight Visible Tonight
+    if (AstroEngine && jdMidnight !== null) {
+      let topDso = null;
+      let topAlt = -90;
+      for (const dso of DEEP_SKY) {
+        const h = AstroEngine.equatorialToHorizontal(dso.ra, dso.dec, jdMidnight, lat, lon);
+        if (h.alt > topAlt) {
+          topAlt = h.alt;
+          topDso = dso;
+        }
+      }
+      if (topDso && topAlt > 15) {
+        events.push({
+          id: `dso-${topDso.id}`,
+          category: 'dso',
+          eyebrow: 'Sky Event Spotlight · Deep Sky',
+          title: `${topDso.name} High Tonight`,
+          summary: `${topDso.type} in ${topDso.constellation} (mag ${topDso.mag}) climbs to ${Math.round(topAlt)}° altitude around midnight—a great binocular or telescope target.`,
+          buttonText: 'Locate Target',
+          priority: 54,
+          target: { kind: topDso.type, ...topDso }
+        });
+      }
+    }
+
+    // 8. Upcoming Meteor Shower fallback if list is sparse
+    if (activeShowers.length === 0) {
+      const nextShower = getActiveOrUpcomingShower(month, day, curYear);
+      const peakMonthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      events.push({
+        id: `upcoming-${nextShower.name}`,
+        category: 'meteor',
+        eyebrow: 'Sky Event Spotlight · Upcoming Shower',
+        title: `Upcoming: ${nextShower.name} (Peak ${peakMonthNames[nextShower.peak[0] - 1]} ${nextShower.peak[1]})`,
+        summary: `${nextShower.summary} Expected peak rate: up to ${nextShower.zhr}.`,
+        buttonText: 'Locate Radiant',
+        priority: 40,
+        target: {
+          kind: 'Meteor Shower Radiant',
+          name: nextShower.name,
+          ra: nextShower.ra,
+          dec: nextShower.dec,
+          zhr: nextShower.zhr,
+          constellation: AstroEngine ? AstroEngine.findApproxConstellation(nextShower.ra, nextShower.dec) : ''
+        }
+      });
+    }
+
+    events.sort((a, b) => b.priority - a.priority);
+    return events;
+  }
+
   function getConstellationCenter(constellation) {
     const ids = new Set();
     for (const [a, b] of constellation.lines) {
@@ -653,6 +970,7 @@
     DEEP_SKY,
     METEOR_SHOWERS,
     getActiveOrUpcomingShower,
+    getSpaceEventSpotlights,
     getConstellationCenter
   };
 })(window);

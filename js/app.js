@@ -15,7 +15,7 @@
   } = window.AstroEngine;
 
   const { CITIES, searchLocalCities, searchOnlineCities, formatCityTitle } = window.CityDB;
-  const { STARS, STAR_MAP, CONSTELLATIONS, ASTERISMS, DEEP_SKY, getActiveOrUpcomingShower, getConstellationCenter } = window.SkyCatalog;
+  const { STARS, STAR_MAP, CONSTELLATIONS, ASTERISMS, DEEP_SKY, getActiveOrUpcomingShower, getSpaceEventSpotlights, getConstellationCenter } = window.SkyCatalog;
   const { validateCoordinates, getBortleInfo, computeViewingScore, fetchSeeingConditions } = window.WeatherModule;
   const { createAltitudeCurveSVG } = window.AltitudeChart;
 
@@ -46,7 +46,8 @@
     nightVision: false,
     weather: null,
     nightInfo: null,
-    activeShower: null,
+    spotlights: [],
+    spotlightIndex: 0,
     cmdResults: [],
     cmdSelectedIndex: 0
   };
@@ -75,6 +76,12 @@
     toggleTwilightDetails: document.getElementById('toggleTwilightDetails'),
     extraTwilightBox: document.getElementById('extraTwilightBox'),
     locationMeta: document.getElementById('locationMeta'),
+    bannerIcon: document.getElementById('bannerIcon'),
+    bannerEyebrow: document.getElementById('bannerEyebrow'),
+    bannerPager: document.getElementById('bannerPager'),
+    bannerPrevBtn: document.getElementById('bannerPrevBtn'),
+    bannerNextBtn: document.getElementById('bannerNextBtn'),
+    bannerPagerCount: document.getElementById('bannerPagerCount'),
     bannerTitle: document.getElementById('bannerTitle'),
     bannerText: document.getElementById('bannerText'),
     bannerFocusBtn: document.getElementById('bannerFocusBtn'),
@@ -85,7 +92,6 @@
     cloudCoverVal: document.getElementById('cloudCoverVal'),
     cloudLayersVal: document.getElementById('cloudLayersVal'),
     humidityVal: document.getElementById('humidityVal'),
-    weatherStateNote: document.getElementById('weatherStateNote'),
     dewPointVal: document.getElementById('dewPointVal'),
     tempVal: document.getElementById('tempVal'),
     windSpeedVal: document.getElementById('windSpeedVal'),
@@ -559,7 +565,6 @@
   /* ---------------- Weather & Viewing Score Strip ---------------- */
 
   async function refreshWeather() {
-    el.weatherStateNote.textContent = 'Fetching Open-Meteo...';
     const targetCity = state.city;
     const weather = await fetchSeeingConditions(targetCity.lat, targetCity.lon);
     if (state.city !== targetCity) return; // stale request
@@ -587,7 +592,6 @@
       const high = w.cloudHigh !== null ? `${w.cloudHigh}%` : '—';
       el.cloudLayersVal.textContent = `L ${low} · M ${mid} · H ${high}`;
       el.humidityVal.textContent = `${w.humidity}%`;
-      el.weatherStateNote.textContent = 'Open-Meteo Live';
       el.dewPointVal.textContent = w.dewPoint !== null ? `${w.dewPoint}°C` : '—';
       el.tempVal.textContent = w.temp !== null ? `Temp ${w.temp}°C` : 'Temp —';
       el.windSpeedVal.textContent = w.windSpeed !== null ? `${w.windSpeed} km/h` : '—';
@@ -595,7 +599,6 @@
       el.cloudCoverVal.textContent = '—';
       el.cloudLayersVal.textContent = 'Offline fallback';
       el.humidityVal.textContent = '—';
-      el.weatherStateNote.textContent = (state.weather && state.weather.reason) || 'Unavailable';
       el.dewPointVal.textContent = '—';
       el.tempVal.textContent = 'Local ephemeris active';
       el.windSpeedVal.textContent = '—';
@@ -756,14 +759,98 @@
     const lonStr = `${Math.abs(city.lon).toFixed(2)}° ${city.lon >= 0 ? 'E' : 'W'}`;
     el.locationMeta.textContent = `${latStr}, ${lonStr} · ${city.tz}`;
 
-    const shower = getActiveOrUpcomingShower(state.month, state.day, state.year);
-    state.activeShower = shower;
-    el.bannerTitle.textContent = shower.active
-      ? shower.name
-      : `Upcoming: ${shower.name} (Peak ${MONTHS[shower.peak[0] - 1].slice(0, 3)} ${shower.peak[1]})`;
-    el.bannerText.textContent = `${shower.summary} Expected peak rate: up to ${shower.zhr}.`;
-
     renderWeatherStrip();
+  }
+
+  function buildSpotlightIconSVG(category) {
+    const svg = svgEl('svg', { width: 48, height: 48, viewBox: '0 0 48 48' });
+    svg.appendChild(svgEl('circle', {
+      cx: 24, cy: 24, r: 21,
+      fill: '#0b1020', stroke: '#475569', 'stroke-width': 1.4
+    }));
+
+    if (category === 'parade') {
+      // Curved ecliptic arc with aligned planets
+      svg.appendChild(svgEl('path', {
+        d: 'M 9 33 Q 24 14 39 20',
+        fill: 'none', stroke: '#818cf8', 'stroke-width': 1.2, 'stroke-dasharray': '3 3', opacity: 0.7
+      }));
+      svg.appendChild(svgEl('circle', { cx: 13, cy: 28, r: 2.4, fill: '#fbbf24' }));
+      svg.appendChild(svgEl('circle', { cx: 21, cy: 21, r: 3.4, fill: '#fef3c7' }));
+      svg.appendChild(svgEl('circle', { cx: 30, cy: 18, r: 3.8, fill: '#e2c295' }));
+      svg.appendChild(svgEl('circle', { cx: 37, cy: 20, r: 2.2, fill: '#f87171' }));
+      return svg;
+    }
+
+    if (category === 'planet') {
+      svg.appendChild(svgEl('circle', { cx: 24, cy: 24, r: 7.5, fill: '#e8d08b' }));
+      svg.appendChild(svgEl('ellipse', {
+        cx: 24, cy: 24, rx: 15, ry: 4.5,
+        fill: 'none', stroke: '#fde68a', 'stroke-width': 1.8,
+        transform: 'rotate(-20 24 24)'
+      }));
+      return svg;
+    }
+
+    if (category === 'moon') {
+      svg.appendChild(svgEl('circle', { cx: 14, cy: 15, r: 1, fill: '#ffffff', opacity: 0.8 }));
+      svg.appendChild(svgEl('circle', { cx: 35, cy: 32, r: 1, fill: '#fde68a', opacity: 0.75 }));
+      svg.appendChild(svgEl('circle', { cx: 24, cy: 24, r: 10, fill: '#e2e8f0' }));
+      svg.appendChild(svgEl('circle', { cx: 21, cy: 21, r: 2.2, fill: '#94a3b8', opacity: 0.45 }));
+      svg.appendChild(svgEl('circle', { cx: 27, cy: 27, r: 3, fill: '#94a3b8', opacity: 0.35 }));
+      return svg;
+    }
+
+    if (category === 'solar') {
+      svg.appendChild(svgEl('circle', { cx: 24, cy: 24, r: 12, fill: '#fbbf24', opacity: 0.25 }));
+      svg.appendChild(svgEl('circle', { cx: 24, cy: 24, r: 7.5, fill: '#fde047' }));
+      return svg;
+    }
+
+    if (category === 'dso') {
+      svg.appendChild(svgEl('ellipse', {
+        cx: 24, cy: 24, rx: 13, ry: 5.5,
+        fill: '#a855f7', opacity: 0.35, transform: 'rotate(-28 24 24)'
+      }));
+      svg.appendChild(svgEl('ellipse', {
+        cx: 24, cy: 24, rx: 8, ry: 3.2,
+        fill: '#38bdf8', opacity: 0.55, transform: 'rotate(-28 24 24)'
+      }));
+      svg.appendChild(svgEl('circle', { cx: 24, cy: 24, r: 2.2, fill: '#ffffff' }));
+      return svg;
+    }
+
+    // Default: meteor
+    svg.appendChild(svgEl('circle', { cx: 14, cy: 14, r: 1, fill: '#ffffff', opacity: 0.8 }));
+    svg.appendChild(svgEl('circle', { cx: 35, cy: 31, r: 1.1, fill: '#fde68a', opacity: 0.85 }));
+    svg.appendChild(svgEl('line', {
+      x1: 16, y1: 32, x2: 34, y2: 14,
+      stroke: '#fbbf24', 'stroke-width': 3.4, 'stroke-linecap': 'round'
+    }));
+    svg.appendChild(svgEl('circle', { cx: 16, cy: 32, r: 2.8, fill: '#fef3c7' }));
+    return svg;
+  }
+
+  function renderSpotlightBanner() {
+    const list = state.spotlights || [];
+    if (!list.length) return;
+    if (state.spotlightIndex >= list.length || state.spotlightIndex < 0) {
+      state.spotlightIndex = 0;
+    }
+    const evt = list[state.spotlightIndex];
+    if (el.bannerIcon) {
+      el.bannerIcon.replaceChildren(buildSpotlightIconSVG(evt.category));
+    }
+    if (el.bannerEyebrow) {
+      el.bannerEyebrow.textContent = evt.eyebrow || 'Sky Event Spotlight';
+    }
+    el.bannerTitle.textContent = evt.title;
+    el.bannerText.textContent = evt.summary;
+    el.bannerFocusBtn.textContent = evt.buttonText || 'Locate Target';
+    if (el.bannerPager && el.bannerPagerCount) {
+      el.bannerPager.classList.toggle('hidden', list.length <= 1);
+      el.bannerPagerCount.textContent = `${state.spotlightIndex + 1} / ${list.length}`;
+    }
   }
 
   function getVisClass(comment) {
@@ -792,6 +879,20 @@
     const city = state.city;
     const planets = getPlanetsForDate(state.year, state.month, state.day, city.lat, city.lon, city.tz);
     const night = state.nightInfo || getNightTwilightInfo(state.year, state.month, state.day, city.lat, city.lon, city.tz);
+
+    state.spotlights = getSpaceEventSpotlights({
+      year: state.year,
+      month: state.month,
+      day: state.day,
+      lat: city.lat,
+      lon: city.lon,
+      tz: city.tz,
+      nightInfo: night,
+      planets,
+      AstroEngine: window.AstroEngine
+    });
+    state.spotlightIndex = 0;
+    renderSpotlightBanner();
 
     const noonMs = getLocalMidnightMs(state.year, state.month, state.day, city.tz) + 12 * 3600000;
     const dParts = formatLocalParts(noonMs, city.tz);
@@ -1517,17 +1618,27 @@
       setCityToLocalToday(state.city);
     });
 
+    if (el.bannerPrevBtn) {
+      el.bannerPrevBtn.addEventListener('click', () => {
+        if (!state.spotlights.length) return;
+        state.spotlightIndex = (state.spotlightIndex - 1 + state.spotlights.length) % state.spotlights.length;
+        renderSpotlightBanner();
+      });
+    }
+
+    if (el.bannerNextBtn) {
+      el.bannerNextBtn.addEventListener('click', () => {
+        if (!state.spotlights.length) return;
+        state.spotlightIndex = (state.spotlightIndex + 1) % state.spotlights.length;
+        renderSpotlightBanner();
+      });
+    }
+
     el.bannerFocusBtn.addEventListener('click', () => {
-      const shower = state.activeShower;
-      if (shower && state.skyMap) {
-        state.skyMap.focusOnRaDec(shower.ra, shower.dec, {
-          kind: 'Meteor Shower Radiant',
-          name: shower.name,
-          ra: shower.ra,
-          dec: shower.dec,
-          zhr: shower.zhr,
-          constellation: findApproxConstellation(shower.ra, shower.dec)
-        }, true);
+      const evt = state.spotlights && state.spotlights[state.spotlightIndex];
+      const tgt = evt && evt.target;
+      if (tgt && state.skyMap) {
+        state.skyMap.focusOnRaDec(tgt.ra, tgt.dec, tgt, true);
         document.getElementById('skyMapSection').scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
     });
