@@ -1,4 +1,4 @@
-const STATIC_CACHE = 'andromeda-static-v5';
+const STATIC_CACHE = 'andromeda-static-v7';
 const API_CACHE = 'andromeda-open-meteo-v1';
 
 const STATIC_ASSETS = [
@@ -89,6 +89,22 @@ async function networkFirstWithCacheFallback(request) {
   }
 }
 
+async function networkFirstPage(request) {
+  const cache = await caches.open(STATIC_CACHE);
+  try {
+    const networkResponse = await fetch(new Request(request.url, { cache: 'no-cache' }));
+    if (networkResponse && networkResponse.ok && networkResponse.type === 'basic') {
+      await cache.put('./index.html', networkResponse.clone());
+      return networkResponse;
+    }
+  } catch (_) {}
+  const cachedPage = (await cache.match(request)) || (await cache.match('./index.html'));
+  return cachedPage || new Response('Offline', {
+    status: 503,
+    statusText: 'Service Unavailable'
+  });
+}
+
 async function cacheFirstStatic(request) {
   const cachedResponse = await caches.match(request);
   if (cachedResponse) {
@@ -127,6 +143,10 @@ self.addEventListener('fetch', event => {
   }
 
   if (url.origin === self.location.origin) {
+    if (event.request.mode === 'navigate') {
+      event.respondWith(networkFirstPage(event.request));
+      return;
+    }
     event.respondWith(cacheFirstStatic(event.request));
   }
 });
